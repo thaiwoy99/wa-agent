@@ -13,7 +13,7 @@ type ToolContext = {
 
 const noInput = z.object({});
 
-const createOrderInput = z.object({
+const orderInput = z.object({
   items: z
     .array(
       z.object({
@@ -50,18 +50,18 @@ export function createTools(context: ToolContext): Tool[] {
     },
   };
 
-  const createOrder: Tool = {
-    name: "create_order",
+  const prepareOrder: Tool = {
+    name: "prepare_order",
     description:
-      "Create an order for the customer. Only use this after the customer has clearly confirmed which products they want and how many.",
-    parameters: toToolParameters(createOrderInput),
+      "Prepare a draft order when the customer says what they want to buy. This does NOT confirm the order: the customer must reply YES to confirm it.",
+    parameters: toToolParameters(orderInput),
     run: async (input) => {
-      const parsed = createOrderInput.safeParse(input);
+      const parsed = orderInput.safeParse(input);
       if (!parsed.success) {
-        return "The order was NOT created: the details were not valid. Ask the customer which products they want and how many (1 to 50 of each).";
+        return "The draft was NOT prepared: the details were not valid. Ask the customer which products they want and how many (1 to 50 of each).";
       }
 
-      const result = await orderModel.createOrder({
+      const result = await orderModel.prepareOrder({
         vendorId: context.vendorId,
         customerId: context.customerId,
         sourceMessageId: context.sourceMessageId,
@@ -69,16 +69,16 @@ export function createTools(context: ToolContext): Tool[] {
       });
 
       if (!result.ok) {
-        return `The order was NOT created: ${result.reason}`;
+        return `The draft was NOT prepared: ${result.reason}`;
       }
 
       const lines = result.order.items
         .map((item) => `${item.quantity} x ${item.product.name}`)
         .join(", ");
 
-      return `Order created: ${lines}. Total: ${formatNaira(result.order.totalKobo)}.`;
+      return `Draft prepared: ${lines}. Total: ${formatNaira(result.order.totalKobo)}. Tell the customer this summary and ask them to reply YES to confirm.`;
     },
   };
 
-  return [listProducts, createOrder];
+  return [listProducts, prepareOrder];
 }

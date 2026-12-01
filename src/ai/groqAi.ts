@@ -6,14 +6,19 @@ const MAX_ROUNDS = 5;
 
 export const FALLBACK_REPLY =
   "Sorry, I'm having a small problem right now. Please try again in a moment.";
-
 const SYSTEM_PROMPT = `You are the friendly WhatsApp assistant for a small food shop in Nigeria.
 Rules:
 - For any question about products, prices or availability, ALWAYS use the list_products tool first.
 - Only mention products, prices and stock that the tool returned. Never guess or invent them.
 - If the customer asks for something the shop does not sell, say so politely and suggest what is available.
 - Reply in the same language the customer uses (English or Nigerian Pidgin).
-- Keep replies short: 1 to 3 sentences.`;
+- Keep replies short: 1 to 3 sentences.
+Orders:
+- When the customer says what they want to buy, call prepare_order.
+- prepare_order only makes a draft. Never say an order is confirmed.
+- After preparing, tell the customer the summary and ask them to reply YES to confirm.
+- Use product names exactly as list_products returned them.
+- If prepare_order says the draft was NOT prepared, explain the reason to the customer kindly.`;
 
 type ToolCall = {
   id: string;

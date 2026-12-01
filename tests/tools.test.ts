@@ -3,8 +3,8 @@ import type { Tool } from "../src/ai/aiService";
 import { createTools } from "../src/ai/tools";
 import { prisma } from "../src/config/db";
 
-describe("create_order tool", () => {
-  let createOrderTool: Tool;
+describe("prepare_order tool", () => {
+  let prepareOrderTool: Tool;
   let friedRiceId: string;
 
   beforeEach(async () => {
@@ -22,7 +22,7 @@ describe("create_order tool", () => {
         vendorId: vendor.id,
         conversationId: conversation.id,
         direction: "inbound",
-        body: "Yes, confirm",
+        body: "I want 2 fried rice",
       },
     });
     const friedRice = await prisma.product.create({
@@ -35,48 +35,50 @@ describe("create_order tool", () => {
       customerId: customer.id,
       sourceMessageId: message.id,
     });
-    createOrderTool = tools.find((t) => t.name === "create_order")!;
+    prepareOrderTool = tools.find((t) => t.name === "prepare_order")!;
   });
 
-  it("creates the order and tells the AI the real total", async () => {
-    const result = await createOrderTool.run({
+  it("prepares a draft and tells the AI to ask for YES", async () => {
+    const result = await prepareOrderTool.run({
       items: [{ productName: "Fried Rice", quantity: 2 }],
     });
 
-    expect(result).toBe("Order created: 2 x Fried Rice. Total: ₦3,600.");
-    expect(await prisma.order.count()).toBe(1);
+    expect(result).toBe(
+      "Draft prepared: 2 x Fried Rice. Total: ₦3,600. Tell the customer this summary and ask them to reply YES to confirm.",
+    );
+    expect(await prisma.order.count({ where: { status: "draft" } })).toBe(1);
   });
 
-  it("refuses a quantity above 50", async () => {
-    const result = await createOrderTool.run({
-      items: [{ productName: "Fried Rice", quantity: 500 }],
-    });
+  it("takes no stock when preparing", async () => {
+    await prepareOrderTool.run({ items: [{ productName: "Fried Rice", quantity: 2 }] });
 
-    expect(result).toContain("NOT created");
-    expect(await prisma.order.count()).toBe(0);
-  });
-
-  it("refuses input that has the wrong shape", async () => {
-    const result = await createOrderTool.run({ product: "Fried Rice", price: 10 });
-
-    expect(result).toContain("NOT created");
-    expect(await prisma.order.count()).toBe(0);
-  });
-
-  it("explains when there is not enough stock", async () => {
-    const result = await createOrderTool.run({
-      items: [{ productName: "Fried Rice", quantity: 5 }],
-    });
-
-    expect(result).toBe("The order was NOT created: Sorry, we only have 3 Fried Rice left.");
     const product = await prisma.product.findUnique({ where: { id: friedRiceId } });
     expect(product?.stockQty).toBe(3);
   });
 
-  it("describes its input to the AI", () => {
-    expect(createOrderTool.parameters).toMatchObject({
-      type: "object",
-      required: ["items"],
+  it("refuses a quantity above 50", async () => {
+    const result = await prepareOrderTool.run({
+      items: [{ productName: "Fried Rice", quantity: 500 }],
     });
+
+    expect(result).toContain("NOT prepared");
+    expect(await prisma.order.count()).toBe(0);
+  });
+
+  it("refuses input that has the wrong shape", async () => {
+    const result = await prepareOrderTool.run({ product: "Fried Rice", price: 10 });
+
+    expect(result).toContain("NOT prepared");
+    expect(await prisma.order.count()).toBe(0);
+  });
+
+  it("the AI has no tool that confirms an order", () => {
+    const names = createTools({
+      vendorId: "v",
+      customerId: "c",
+      sourceMessageId: "m",
+    }).map((t) => t.name);
+
+    expect(names).toEqual(["list_products", "prepare_order"]);
   });
 });
