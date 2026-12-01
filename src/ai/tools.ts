@@ -1,19 +1,41 @@
 import { z } from "zod";
+import * as orderModel from "../models/order.model";
 import * as productModel from "../models/product.model";
 import { formatNaira } from "../utils/money";
 import type { Tool } from "./aiService";
 import { toToolParameters } from "./toolParameters";
 
+type ToolContext = {
+  vendorId: string;
+  customerId: string;
+  sourceMessageId: string;
+};
+
 const noInput = z.object({});
 
-export function createTools(vendorId: string): Tool[] {
+const createOrderInput = z.object({
+  items: z
+    .array(
+      z.object({
+        productName: z
+          .string()
+          .min(1)
+          .describe("The product name exactly as listed by list_products"),
+        quantity: z.number().int().min(1).max(50),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+
+export function createTools(context: ToolContext): Tool[] {
   const listProducts: Tool = {
     name: "list_products",
     description:
       "Get the shop's products with their prices and stock. Use this before answering any question about products, prices or availability.",
     parameters: toToolParameters(noInput),
     run: async () => {
-      const products = await productModel.findActiveProducts(vendorId);
+      const products = await productModel.findActiveProducts(context.vendorId);
 
       if (products.length === 0) {
         return "The shop has no products available right now.";
@@ -28,5 +50,35 @@ export function createTools(vendorId: string): Tool[] {
     },
   };
 
-  return [listProducts];
+  const createOrder: Tool = {
+    name: "create_order",
+    description:
+      "Create an order for the customer. Only use this after the customer has clearly confirmed which products they want and how many.",
+    parameters: toToolParameters(createOrderInput),
+    run: async (input) => {
+      const parsed = createOrderInput.safeParse(input);
+      if (!parsed.success) {
+        return "The order was NOT created: the details were not valid. Ask the customer which products they want and how many (1 to 50 of each).";
+      }
+
+      const result = await orderModel.createOrder({
+        vendorId: context.vendorId,
+        customerId: context.customerId,
+        sourceMessageId: context.sourceMessageId,
+        lines: parsed.data.items,
+      });
+
+      if (!result.ok) {
+        return `The order was NOT created: ${result.reason}`;
+      }
+
+      const lines = result.order.items
+        .map((item) => `${item.quantity} x ${item.product.name}`)
+        .join(", ");
+
+      return `Order created: ${lines}. Total: ${formatNaira(result.order.totalKobo)}.`;
+    },
+  };
+
+  return [listProducts, createOrder];
 }

@@ -2,6 +2,7 @@ import type { AiService } from "../ai/aiService";
 import { toChatMessages } from "../ai/history";
 import { createTools } from "../ai/tools";
 import type { MessageSender } from "../messaging/sender";
+import * as conversationModel from "../models/conversation.model";
 import * as messageModel from "../models/message.model";
 import * as vendorModel from "../models/vendor.model";
 import type { InboundMessageJob } from "../queues/inbound.queue";
@@ -34,10 +35,15 @@ export async function handleInboundMessage(
   if (job.type !== "text") {
     replyText = TEXT_ONLY_REPLY;
   } else {
+    const conversation = await conversationModel.findConversationById(inbound.conversationId);
     const recentMessages = await messageModel.findRecentMessages(inbound.conversationId);
     replyText = await ai.generateReply({
       history: toChatMessages(recentMessages),
-      tools: createTools(vendor.id),
+      tools: createTools({
+        vendorId: vendor.id,
+        customerId: conversation.customerId,
+        sourceMessageId: inbound.id,
+      }),
     });
   }
 

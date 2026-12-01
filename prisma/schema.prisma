@@ -23,6 +23,7 @@ enum Direction {
 }
 
 enum OrderStatus {
+  draft
   pending_payment
   paid
   cancelled
