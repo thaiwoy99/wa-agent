@@ -12,6 +12,14 @@ const fakeAi: AiService = {
   },
 };
 
+const aiThatPreparesAnOrder: AiService = {
+  async generateReply({ tools }) {
+    const tool = tools.find((t) => t.name === "prepare_order")!;
+    await tool.run({ items: [{ productName: "Fried Rice", quantity: 2 }] });
+    return "Your order is **₦9,999**, reply **YES**";
+  },
+};
+
 function textJob(waMessageId: string, text: string): InboundMessageJob {
   return {
     waMessageId,
@@ -23,13 +31,19 @@ function textJob(waMessageId: string, text: string): InboundMessageJob {
   };
 }
 
-describe("YES confirms the draft (without the AI)", () => {
+describe("ordering through chat", () => {
   let vendorId: string;
   let friedRiceId: string;
 
   beforeEach(async () => {
     const vendor = await prisma.vendor.create({
-      data: { name: "Mama Tunde Foods", waPhoneNumberId: "wa-yes" },
+      data: {
+        name: "Mama Tunde Foods",
+        waPhoneNumberId: "wa-yes",
+        bankName: "GTBank",
+        bankAccountNumber: "0123456789",
+        bankAccountName: "Mama Tunde Foods",
+      },
     });
     const friedRice = await prisma.product.create({
       data: { vendorId: vendor.id, name: "Fried Rice", priceKobo: 180000, stockQty: 3 },
@@ -50,13 +64,24 @@ describe("YES confirms the draft (without the AI)", () => {
     });
   }
 
-  it("confirms the draft and replies from our code, not the AI", async () => {
+  it("sends the draft summary from the template, not the AI's words", async () => {
+    const sender = createFakeSender();
+
+    await handleInboundMessage(textJob("wamid.P", "I want 2 fried rice"), sender, aiThatPreparesAnOrder);
+
+    expect(sender.sent[0]?.text).toBe(
+      "*Your order:*\n• 2 x Fried Rice: ₦3,600\n*Total: ₦3,600*\n\nReply *YES* to confirm.",
+    );
+  });
+
+  it("YES confirms the draft and sends payment details from our code", async () => {
     await draftFromFirstMessage();
     const sender = createFakeSender();
 
     await handleInboundMessage(textJob("wamid.B", "Yes"), sender, fakeAi);
 
-    expect(sender.sent[0]?.text).toBe("✅ Order confirmed: 2 x Fried Rice. Total: ₦3,600.");
+    expect(sender.sent[0]?.text).toContain("✅ *Order confirmed!*");
+    expect(sender.sent[0]?.text).toContain("GTBank\n0123456789\nMama Tunde Foods");
     expect(await prisma.order.count({ where: { status: "pending_payment" } })).toBe(1);
     const product = await prisma.product.findUnique({ where: { id: friedRiceId } });
     expect(product?.stockQty).toBe(1);

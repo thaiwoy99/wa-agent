@@ -157,3 +157,10 @@ export async function confirmLatestDraft(vendorId: string, customerId: string) {
     throw err;
   }
 }
+
+export function findDraftForMessage(sourceMessageId: string) {
+  return prisma.order.findFirst({
+    where: { sourceMessageId, status: "draft" },
+    include: { items: { include: { product: true } } },
+  });
+}
