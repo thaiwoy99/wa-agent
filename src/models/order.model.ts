@@ -164,3 +164,48 @@ export function findDraftForMessage(sourceMessageId: string) {
     include: { items: { include: { product: true } } },
   });
 }
+
+
+export function findOrderForVendor(vendorId: string, orderId: string) {
+  return prisma.order.findFirst({
+    where: { id: orderId, vendorId },
+    include: { items: true },
+  });
+}
+
+export async function markOrderPaid(vendorId: string, orderId: string) {
+  const result = await prisma.order.updateMany({
+    where: { id: orderId, vendorId, status: "pending_payment" },
+    data: { status: "paid" },
+  });
+  return result.count === 1;
+}
+
+export async function cancelOrder(vendorId: string, orderId: string) {
+  const order = await findOrderForVendor(vendorId, orderId);
+  if (!order || (order.status !== "draft" && order.status !== "pending_payment")) {
+    return false;
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.order.updateMany({
+      where: { id: order.id, status: order.status },
+      data: { status: "cancelled" },
+    });
+
+    if (claimed.count !== 1) {
+      return false;
+    }
+
+    if (order.status === "pending_payment") {
+      for (const item of order.items) {
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stockQty: { increment: item.quantity } },
+        });
+      }
+    }
+
+    return true;
+  });
+}

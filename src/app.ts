@@ -4,6 +4,7 @@ import { productRouter } from "./routes/product.routes";
 import { webhookRouter } from "./routes/webhook.routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { vendorRouter } from "./routes/vendor.routes";
+import { orderRouter } from "./routes/order.routes";
 
 export const app = express();
 
@@ -21,5 +22,6 @@ app.get("/health", (req, res) => {
 app.use("/auth", authRouter);
 app.use("/products", productRouter);
 app.use("/vendors", vendorRouter);
+app.use("/orders", orderRouter);
 
 app.use(errorHandler);
