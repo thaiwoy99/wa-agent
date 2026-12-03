@@ -62,7 +62,6 @@ export function createFakeSender() {
     sent,
     async sendText(message: { phoneNumberId: string; to: string; text: string }) {
       sent.push(message);
-      return { waMessageId: `wamid.OUT${sent.length}` };
-    },
+      return { waMessageId: `wamid.OUT.${crypto.randomUUID()}` };     },
   };
 }

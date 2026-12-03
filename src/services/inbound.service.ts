@@ -4,8 +4,11 @@ import { createTools } from "../ai/tools";
 import type { MessageSender } from "../messaging/sender";
 import * as conversationModel from "../models/conversation.model";
 import * as messageModel from "../models/message.model";
+import * as orderModel from "../models/order.model";
 import * as vendorModel from "../models/vendor.model";
+import { isConfirmation } from "../orders/confirmation";
 import type { InboundMessageJob } from "../queues/inbound.queue";
+import { formatNaira } from "../utils/money";
 
 export const TEXT_ONLY_REPLY = "Sorry, I can only read text messages for now.";
 
@@ -30,12 +33,25 @@ export async function handleInboundMessage(
     return;
   }
 
-  let replyText: string;
+  const conversation = await conversationModel.findConversationById(inbound.conversationId);
+  let replyText: string | null = null;
 
   if (job.type !== "text") {
     replyText = TEXT_ONLY_REPLY;
-  } else {
-    const conversation = await conversationModel.findConversationById(inbound.conversationId);
+  } else if (isConfirmation(job.text ?? "")) {
+    const result = await orderModel.confirmLatestDraft(vendor.id, conversation.customerId);
+
+    if (result.ok) {
+      const lines = result.order.items
+        .map((item) => `${item.quantity} x ${item.product.name}`)
+        .join(", ");
+      replyText = `✅ Order confirmed: ${lines}. Total: ${formatNaira(result.order.totalKobo)}.`;
+    } else if (result.reason !== "no_draft") {
+      replyText = result.reason;
+    }
+  }
+
+  if (replyText === null) {
     const recentMessages = await messageModel.findRecentMessages(inbound.conversationId);
     replyText = await ai.generateReply({
       history: toChatMessages(recentMessages),
