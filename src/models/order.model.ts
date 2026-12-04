@@ -1,5 +1,5 @@
 import { prisma } from "../config/db";
-import { Prisma } from "../generated/prisma/client";
+import { Prisma, type OrderStatus } from "../generated/prisma/client";
 import * as productModel from "./product.model";
 
 export type OrderLine = {
@@ -208,4 +208,42 @@ export async function cancelOrder(vendorId: string, orderId: string) {
 
     return true;
   });
+}
+
+
+export function listOrders(vendorId: string, status?: OrderStatus) {
+  return prisma.order.findMany({
+    where: {
+      vendorId,
+      status: status ?? { not: "draft" },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    include: {
+      customer: { select: { waNumber: true } },
+      items: { include: { product: { select: { name: true } } } },
+    },
+  });
+}
+
+export const UNPAID_ORDER_LIFETIME_HOURS = 12;
+
+export async function expireUnpaidOrders(now = new Date(), batchSize = 100) {
+  const oldestAllowed = new Date(now.getTime() - UNPAID_ORDER_LIFETIME_HOURS * 60 * 60 * 1000);
+
+  const expired = await prisma.order.findMany({
+    where: { status: "pending_payment", createdAt: { lt: oldestAllowed } },
+    select: { id: true, vendorId: true },
+    orderBy: { createdAt: "asc" },
+    take: batchSize,
+  });
+
+  let cancelled = 0;
+  for (const order of expired) {
+    if (await cancelOrder(order.vendorId, order.id)) {
+      cancelled++;
+    }
+  }
+
+  return cancelled;
 }

@@ -6,6 +6,7 @@ import { AppError } from "../utils/AppError";
 import type { LoginInput, SignupInput } from "../validators/auth.validator";
 
 
+
 export async function signup(input: SignupInput) {
   const emailTaken = await prisma.user.findUnique({
     where: { email: input.email },

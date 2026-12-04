@@ -1,5 +1,6 @@
 import * as orderModel from "../models/order.model";
 import { AppError } from "../utils/AppError";
+import type { OrderStatus } from "../generated/prisma/client";
 
 async function getOrderOr404(vendorId: string, orderId: string) {
   const order = await orderModel.findOrderForVendor(vendorId, orderId);
@@ -29,4 +30,11 @@ export async function cancel(vendorId: string, orderId: string) {
   }
 
   return getOrderOr404(vendorId, orderId);
+
+
+}
+
+
+export function list(vendorId: string, status?: OrderStatus) {
+  return orderModel.listOrders(vendorId, status);
 }

@@ -6,6 +6,7 @@ import { createMessageSender } from "../messaging";
 import { PermanentSendError } from "../messaging/sendErrors";
 import { INBOUND_QUEUE, type InboundMessageJob } from "../queues/inbound.queue";
 import { handleInboundMessage } from "../services/inbound.service";
+import { startMaintenanceWorker } from "./maintenance.worker";
 
 const sender = createMessageSender();
 const ai = createAi();
@@ -28,6 +29,11 @@ const worker = new Worker<InboundMessageJob>(
   },
 );
 
+const maintenanceWorker = startMaintenanceWorker().catch((err) => {
+  console.error("Could not start the maintenance worker:", err);
+  return null;
+});
+
 worker.on("ready", () => {
   console.log("Worker is ready and waiting for jobs");
 });
@@ -49,6 +55,7 @@ worker.on("error", (err) => {
 async function shutdown(signal: string) {
   console.log(`${signal} received. Finishing the current job, then stopping...`);
   await worker.close();
+  await (await maintenanceWorker)?.close();
   await prisma.$disconnect();
   process.exit(0);
 }

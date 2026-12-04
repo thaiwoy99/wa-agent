@@ -121,3 +121,44 @@ describe("vendor changes order status", () => {
     expect(res.status).toBe(404);
   });
 });
+
+
+
+describe("GET /orders", () => {
+  it("lists only this vendor's orders, newest first, without drafts", async () => {
+    const vendor = await prisma.vendor.create({ data: { name: "A", waPhoneNumberId: "wa-list-a" } });
+    const other = await prisma.vendor.create({ data: { name: "B", waPhoneNumberId: "wa-list-b" } });
+    const token = jwt.sign({ sub: "u", vendorId: vendor.id, role: "staff" }, env.JWT_SECRET);
+
+    for (const [v, status, waNumber] of [
+      [vendor, "pending_payment", "111"],
+      [vendor, "paid", "222"],
+      [vendor, "draft", "333"],
+      [other, "paid", "444"],
+    ] as const) {
+      const customer = await prisma.customer.create({ data: { vendorId: v.id, waNumber } });
+      const conversation = await prisma.conversation.create({
+        data: { vendorId: v.id, customerId: customer.id },
+      });
+      const message = await prisma.message.create({
+        data: { vendorId: v.id, conversationId: conversation.id, direction: "inbound", body: "x" },
+      });
+      await prisma.order.create({
+        data: { vendorId: v.id, customerId: customer.id, sourceMessageId: message.id, status, totalKobo: 100 },
+      });
+    }
+
+    const all = await request(app).get("/orders").set({ Authorization: `Bearer ${token}` });
+    expect(all.status).toBe(200);
+    expect(all.body.orders.map((o: { customer: { waNumber: string } }) => o.customer.waNumber)).toEqual([
+      "222",
+      "111",
+    ]);
+
+    const paid = await request(app).get("/orders?status=paid").set({ Authorization: `Bearer ${token}` });
+    expect(paid.body.orders).toHaveLength(1);
+
+    const bad = await request(app).get("/orders?status=shipped").set({ Authorization: `Bearer ${token}` });
+    expect(bad.status).toBe(400);
+  });
+});
