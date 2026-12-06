@@ -108,6 +108,12 @@ model Order {
   updatedAt       DateTime    @updatedAt @map("updated_at")
   sourceMessageId String      @unique @map("source_message_id") @db.Uuid
 
+  paymentReference     String?   @unique @map("payment_reference")
+  paymentBankName      String?   @map("payment_bank_name")
+  paymentAccountNumber String?   @map("payment_account_number")
+  paymentAccountName   String?   @map("payment_account_name")
+  paymentExpiresAt     DateTime? @map("payment_expires_at")
+
   vendor        Vendor      @relation(fields: [vendorId], references: [id])
   customer      Customer    @relation(fields: [customerId], references: [id])
   sourceMessage Message     @relation(fields: [sourceMessageId], references: [id])
