@@ -116,3 +116,19 @@ export async function findRecentMessages(conversationId: string, limit = 10) {
   });
   return messages.reverse();
 }
+
+export async function listMessages(conversationId: string, limit: number, before?: string) {
+  const page = await prisma.message.findMany({
+    where: { conversationId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    ...(before ? { cursor: { id: before }, skip: 1 } : {}),
+    select: { id: true, direction: true, body: true, createdAt: true },
+  });
+
+  const hasMore = page.length > limit;
+  const messages = page.slice(0, limit).reverse();
+  const nextCursor = hasMore ? messages[0]!.id : null;
+
+  return { messages, nextCursor };
+}
