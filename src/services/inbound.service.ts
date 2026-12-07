@@ -41,6 +41,9 @@ export async function handleInboundMessage(
   }
 
   const conversation = await conversationModel.findConversationById(inbound.conversationId);
+    if (conversation.mode === "human") {
+    return;
+  }
   const language = conversation.customer.language;
   let replyText: string | null = null;
 

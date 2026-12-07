@@ -132,3 +132,11 @@ export async function listMessages(conversationId: string, limit: number, before
 
   return { messages, nextCursor };
 }
+
+export function findLastInboundMessage(conversationId: string) {
+  return prisma.message.findFirst({
+    where: { conversationId, direction: "inbound" },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+}
