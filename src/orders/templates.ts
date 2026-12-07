@@ -92,3 +92,19 @@ export function orderConfirmedWithAccountMessage(
     `We'll message you as soon as your payment arrives.`
   );
 }
+
+
+export function paymentReceivedMessage(
+  order: OrderForMessage,
+  vendorName: string,
+  language: Language,
+): string {
+  const lines = itemLines(order);
+  const total = formatNaira(order.totalKobo);
+
+  if (language === "pcm") {
+    return `✅ *We don receive your money!*\nWe don collect ${total} for:\n${lines}\n\n${vendorName} don dey prepare your order.`;
+  }
+
+  return `✅ *Payment received!*\nWe got ${total} for:\n${lines}\n\n${vendorName} is now preparing your order.`;
+}

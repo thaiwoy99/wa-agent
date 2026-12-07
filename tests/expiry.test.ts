@@ -101,4 +101,31 @@ describe("expireUnpaidOrders", () => {
     expect(a + b).toBe(1);
     expect(await friedRiceStock()).toBe(3);
   });
+
+    it("cancels an order 15 minutes after its payment account died", async () => {
+    const order = await confirmedOrder(1);
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { paymentExpiresAt: new Date(Date.now() - 20 * 60 * 1000) },
+    });
+
+    const count = await expireUnpaidOrders();
+
+    expect(count).toBe(1);
+    expect(await statusOf(order.id)).toBe("cancelled");
+    expect(await friedRiceStock()).toBe(3);
+  });
+
+  it("waits during the 15 minute grace time", async () => {
+    const order = await confirmedOrder(1);
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { paymentExpiresAt: new Date(Date.now() - 5 * 60 * 1000) },
+    });
+
+    const count = await expireUnpaidOrders();
+
+    expect(count).toBe(0);
+    expect(await statusOf(order.id)).toBe("pending_payment");
+  });
 });

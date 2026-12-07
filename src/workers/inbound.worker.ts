@@ -8,6 +8,7 @@ import { createPaymentProvider } from "../payments";
 import type { InboundMessageJob } from "../queues/inbound.queue";
 import { handleInboundMessage } from "../services/inbound.service";
 import { startMaintenanceWorker } from "./maintenance.worker";
+import { startPaymentWorker } from "./payment.worker";
 
 const sender = createMessageSender();
 const ai = createAi();
@@ -27,6 +28,8 @@ const worker = new Worker<InboundMessageJob>(
   },
   { connection: { url: env.REDIS_URL }, concurrency: 1 },
 );
+
+const paymentWorker = payments ? startPaymentWorker(sender, payments) : null;
 
 const maintenanceWorker = startMaintenanceWorker().catch((err) => {
   console.error("Could not start maintenance worker:", err);
@@ -52,6 +55,7 @@ worker.on("error", (err) => {
 async function shutdown() {
   console.log("Shutting down worker...");
   await worker.close();
+  await paymentWorker?.close();
   await (await maintenanceWorker)?.close();
   await prisma.$disconnect();
   process.exit(0);

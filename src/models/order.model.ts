@@ -195,6 +195,24 @@ export async function markOrderPaid(vendorId: string, orderId: string) {
   });
   return result.count === 1;
 }
+export function findOrderByPaymentReference(reference: string) {
+  return prisma.order.findUnique({
+    where: { paymentReference: reference },
+    include: {
+      items: { include: { product: true } },
+      customer: { include: { conversation: true } },
+      vendor: true,
+    },
+  });
+}
+
+export async function markOrderPaidByReference(reference: string) {
+  const result = await prisma.order.updateMany({
+    where: { paymentReference: reference, status: "pending_payment" },
+    data: { status: "paid" },
+  });
+  return result.count === 1;
+}
 
 export async function cancelOrder(vendorId: string, orderId: string) {
   const order = await findOrderForVendor(vendorId, orderId);
@@ -243,11 +261,20 @@ export function listOrders(vendorId: string, status?: OrderStatus) {
 
 export const UNPAID_ORDER_LIFETIME_HOURS = 12;
 
+export const PAYMENT_GRACE_MINUTES = 15;
+
 export async function expireUnpaidOrders(now = new Date(), batchSize = 100) {
   const oldestAllowed = new Date(now.getTime() - UNPAID_ORDER_LIFETIME_HOURS * 60 * 60 * 1000);
+  const accountDeadPast = new Date(now.getTime() - PAYMENT_GRACE_MINUTES * 60 * 1000);
 
   const expired = await prisma.order.findMany({
-    where: { status: "pending_payment", createdAt: { lt: oldestAllowed } },
+    where: {
+      status: "pending_payment",
+      OR: [
+        { createdAt: { lt: oldestAllowed } },
+        { paymentExpiresAt: { lt: accountDeadPast } },
+      ],
+    },
     select: { id: true, vendorId: true },
     orderBy: { createdAt: "asc" },
     take: batchSize,

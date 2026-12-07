@@ -89,6 +89,25 @@ export function saveReply(input: ReplyInput) {
   ]);
 }
 
+type OutboundInput = { vendorId: string; conversationId: string; waMessageId: string; body: string };
+
+export function saveOutboundMessage(input: OutboundInput) {
+  return prisma.$transaction([
+    prisma.message.create({
+      data: {
+        vendorId: input.vendorId,
+        conversationId: input.conversationId,
+        direction: "outbound",
+        waMessageId: input.waMessageId,
+        body: input.body,
+      },
+    }),
+    prisma.conversation.update({
+      where: { id: input.conversationId },
+      data: { lastMessageAt: new Date() },
+    }),
+  ]);
+}
 export async function findRecentMessages(conversationId: string, limit = 10) {
   const messages = await prisma.message.findMany({
     where: { conversationId },
