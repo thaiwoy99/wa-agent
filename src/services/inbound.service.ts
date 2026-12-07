@@ -5,10 +5,16 @@ import type { MessageSender } from "../messaging/sender";
 import * as conversationModel from "../models/conversation.model";
 import * as messageModel from "../models/message.model";
 import * as orderModel from "../models/order.model";
-import * as vendorModel from "../models/vendor.model";
 import { isConfirmation } from "../orders/confirmation";
-import { draftSummaryMessage, orderConfirmedMessage } from "../orders/templates";
+import {
+  draftSummaryMessage,
+  orderConfirmedMessage,
+  orderConfirmedWithAccountMessage,
+} from "../orders/templates";
+import type { PaymentProvider } from "../payments/paystack";
+import * as vendorModel from "../models/vendor.model";
 import type { InboundMessageJob } from "../queues/inbound.queue";
+import { PAYMENT_WINDOW_MINUTES, setUpTransferAccount } from "./payment.service";
 
 export const TEXT_ONLY_REPLY = "Sorry, I can only read text messages for now.";
 
@@ -16,6 +22,7 @@ export async function handleInboundMessage(
   job: InboundMessageJob,
   sender: MessageSender,
   ai: AiService,
+  payments: PaymentProvider | null = null,
 ) {
   const vendor = await vendorModel.findVendorByPhoneNumberId(job.phoneNumberId);
   if (!vendor) {
@@ -43,7 +50,10 @@ export async function handleInboundMessage(
     const result = await orderModel.confirmLatestDraft(vendor.id, conversation.customerId);
 
     if (result.ok) {
-      replyText = orderConfirmedMessage(result.order, vendor, language);
+      const account = await setUpTransferAccount(payments, result.order, job.from);
+      replyText = account
+        ? orderConfirmedWithAccountMessage(result.order, account, PAYMENT_WINDOW_MINUTES, language)
+        : orderConfirmedMessage(result.order, vendor, language);
     } else if (result.reason !== "no_draft") {
       replyText = result.reason;
     }

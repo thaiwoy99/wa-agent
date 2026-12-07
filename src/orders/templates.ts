@@ -11,6 +11,12 @@ type OrderForMessage = {
   }[];
 };
 
+type PaymentAccount = {
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+};
+
 type BankDetails = {
   name: string;
   bankName: string | null;
@@ -58,4 +64,31 @@ export function orderConfirmedMessage(
     ? `Please transfer *${total}* to:\n${vendor.bankName}\n${vendor.bankAccountNumber}\n${vendor.bankAccountName}`
     : `${vendor.name} will send you payment details shortly.`;
   return `✅ *Order confirmed!*\n${lines}\n*Total: ${total}*\n\n${payment}`;
+}
+
+export function orderConfirmedWithAccountMessage(
+  order: OrderForMessage,
+  account: PaymentAccount,
+  minutes: number,
+  language: Language,
+): string {
+  const lines = itemLines(order);
+  const total = formatNaira(order.totalKobo);
+  const accountLines = `${account.bankName}\n${account.accountNumber}\n${account.accountName}`;
+
+  if (language === "pcm") {
+    return (
+      `✅ *We don confirm your order!*\n${lines}\n*Total: ${total}*\n\n` +
+      `Abeg send *exactly ${total}* go:\n${accountLines}\n\n` +
+      `⏰ This account na only for this order. E go work for ${minutes} minutes.\n` +
+      `We go message you once your money land.`
+    );
+  }
+
+  return (
+    `✅ *Order confirmed!*\n${lines}\n*Total: ${total}*\n\n` +
+    `Please transfer *exactly ${total}* to:\n${accountLines}\n\n` +
+    `⏰ This account is only for this order and works for ${minutes} minutes.\n` +
+    `We'll message you as soon as your payment arrives.`
+  );
 }

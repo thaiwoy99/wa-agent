@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { draftSummaryMessage, orderConfirmedMessage } from "../src/orders/templates";
-
+import {
+  draftSummaryMessage,
+  orderConfirmedMessage,
+  orderConfirmedWithAccountMessage,
+} from "../src/orders/templates";
 const order = {
   totalKobo: 510000,
   items: [
@@ -40,5 +43,19 @@ describe("order templates", () => {
     expect(orderConfirmedMessage(order, noBank, "en")).toContain(
       "Mama Tunde Foods will send you payment details shortly.",
     );
+  });
+
+    it("shows the temporary account in Pidgin", () => {
+    const account = {
+      bankName: "Test Bank",
+      accountNumber: "1260257501",
+      accountName: "TEST-MANAGED-ACCOUNT",
+    };
+
+    const text = orderConfirmedWithAccountMessage(order, account, 30, "pcm");
+
+    expect(text).toContain("Abeg send *exactly ₦5,100* go:");
+    expect(text).toContain("Test Bank\n1260257501\nTEST-MANAGED-ACCOUNT");
+    expect(text).toContain("E go work for 30 minutes.");
   });
 });

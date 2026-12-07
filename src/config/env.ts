@@ -2,7 +2,7 @@ import "dotenv/config";
 import { z } from "zod";
 
 const envSchema = z.object({
-  yPAYSTACK_SECRET_KEY: z.string().min(1).optional(),
+  PAYSTACK_SECRET_KEY: z.string().min(1).optional(),
   DATABASE_URL: z.url(),
   PORT: z.coerce.number().default(3000),
   JWT_SECRET: z.string().min(32),

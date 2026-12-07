@@ -1,6 +1,7 @@
 import { prisma } from "../config/db";
 import { Prisma, type OrderStatus } from "../generated/prisma/client";
 import * as productModel from "./product.model";
+import type { TransferAccount } from "../payments/paystack";
 
 export type OrderLine = {
   productName: string;
@@ -157,6 +158,19 @@ export async function confirmLatestDraft(vendorId: string, customerId: string) {
     throw err;
   }
 }
+export async function savePaymentAccount(orderId: string, account: TransferAccount) {
+  const result = await prisma.order.updateMany({
+    where: { id: orderId, status: "pending_payment", paymentReference: null },
+    data: {
+      paymentReference: account.reference,
+      paymentBankName: account.bankName,
+      paymentAccountNumber: account.accountNumber,
+      paymentAccountName: account.accountName,
+      paymentExpiresAt: account.expiresAt,
+    },
+  });
+  return result.count === 1;
+}
 
 export function findDraftForMessage(sourceMessageId: string) {
   return prisma.order.findFirst({
@@ -164,6 +178,7 @@ export function findDraftForMessage(sourceMessageId: string) {
     include: { items: { include: { product: true } } },
   });
 }
+
 
 
 export function findOrderForVendor(vendorId: string, orderId: string) {
