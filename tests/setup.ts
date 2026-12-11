@@ -12,7 +12,7 @@ if (!process.env.REDIS_URL?.endsWith("/1")) {
 }
 
 beforeEach(async () => {
-  await prisma.$executeRaw`TRUNCATE TABLE messages, conversations, order_items, orders, customers, products, users, vendors CASCADE`;
+  await prisma.$executeRaw`TRUNCATE TABLE ledger_entries, messages, conversations, order_items, orders, customers, products, users, vendors CASCADE`;
   await inboundQueue.obliterate({ force: true });
     await paymentQueue.obliterate({ force: true });
 });

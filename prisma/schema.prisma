@@ -22,15 +22,26 @@ enum Direction {
   outbound
 }
 
+enum ConversationMode {
+  ai
+  human
+}
+
 enum OrderStatus {
   draft
   pending_payment
   paid
   cancelled
 }
-enum ConversationMode {
-  ai
-  human
+
+enum LedgerEntryType {
+  credit
+  payment
+}
+
+enum LedgerSource {
+  shop
+  paystack
 }
 
 model Vendor {
@@ -50,6 +61,7 @@ model Vendor {
   orders        Order[]
   conversations Conversation[]
   messages      Message[]
+  ledgerEntries LedgerEntry[]
 
   @@map("vendors")
 }
@@ -90,13 +102,15 @@ model Customer {
   id        String   @id @default(uuid()) @db.Uuid
   vendorId  String   @map("vendor_id") @db.Uuid
   waNumber  String   @map("wa_number")
+  name      String?
   language  Language @default(en)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  vendor       Vendor        @relation(fields: [vendorId], references: [id])
-  orders       Order[]
-  conversation Conversation?
+  vendor        Vendor        @relation(fields: [vendorId], references: [id])
+  orders        Order[]
+  conversation  Conversation?
+  ledgerEntries LedgerEntry[]
 
   @@unique([vendorId, waNumber])
   @@map("customers")
@@ -143,13 +157,13 @@ model OrderItem {
 }
 
 model Conversation {
-  id            String   @id @default(uuid()) @db.Uuid
-  vendorId      String   @map("vendor_id") @db.Uuid
-  customerId    String   @unique @map("customer_id") @db.Uuid
-    mode          ConversationMode @default(ai)
-  lastMessageAt DateTime @default(now()) @map("last_message_at")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  id            String           @id @default(uuid()) @db.Uuid
+  vendorId      String           @map("vendor_id") @db.Uuid
+  customerId    String           @unique @map("customer_id") @db.Uuid
+  mode          ConversationMode @default(ai)
+  lastMessageAt DateTime         @default(now()) @map("last_message_at")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
 
   vendor   Vendor    @relation(fields: [vendorId], references: [id])
   customer Customer  @relation(fields: [customerId], references: [id])
@@ -175,4 +189,26 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@map("messages")
+}
+
+model LedgerEntry {
+  id               String          @id @default(uuid()) @db.Uuid
+  vendorId         String          @map("vendor_id") @db.Uuid
+  customerId       String          @map("customer_id") @db.Uuid
+  type             LedgerEntryType
+  amountKobo       Int             @map("amount_kobo")
+  note             String?
+  source           LedgerSource    @default(shop)
+  occurredAt       DateTime        @default(now()) @map("occurred_at")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  deletedAt        DateTime?       @map("deleted_at")
+  idempotencyKey   String?         @map("idempotency_key")
+  paymentReference String?         @unique @map("payment_reference")
+
+  vendor   Vendor   @relation(fields: [vendorId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@unique([vendorId, idempotencyKey])
+  @@index([vendorId, customerId, occurredAt])
+  @@map("ledger_entries")
 }

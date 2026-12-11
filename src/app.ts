@@ -6,7 +6,7 @@ import { errorHandler } from "./middleware/errorHandler";
 import { vendorRouter } from "./routes/vendor.routes";
 import { orderRouter } from "./routes/order.routes";
 import { conversationRouter } from "./routes/conversation.routes";
-
+import { creditRouter } from "./routes/credit.routes";
 export const app = express();
 
 
@@ -25,5 +25,6 @@ app.use("/products", productRouter);
 app.use("/vendors", vendorRouter);
 app.use("/orders", orderRouter);
 app.use("/conversations", conversationRouter);
+app.use("/credit", creditRouter);
 
 app.use(errorHandler);
